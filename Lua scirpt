@@ -1,297 +1,382 @@
-task.spawn(function()
-    local ninjaEvent = Player:FindFirstChild("ninjaEvent")
-    while task.wait(0.15) do
-        if not Gui or not Gui.Parent then break end
-        ninjaEvent = ninjaEvent or Player:FindFirstChild("ninjaEvent")
-        if ninjaEvent then
-            if autoClickSword then ninjaEvent:FireServer("swingKatana") end
-            if autoBuySword then ninjaEvent:FireServer("buyAllSwords", "Inner Peace Island") end
-            if autoBuyBelt then ninjaEvent:FireServer("buyAllBelts", "Inner Peace Island") end
-            if autoBuySkills then ninjaEvent:FireServer("buyAllSkills", "Inner Peace Island") end
-            if autoRank then
-                local ranksFolder = ReplicatedStorage:FindFirstChild("Ranks") and ReplicatedStorage.Ranks:FindFirstChild("Ground")
-                if ranksFolder then
-                    for _, rankObj in ipairs(ranksFolder:GetChildren()) do ninjaEvent:FireServer("buyRank", rankObj.Name) end
-                end
-            end
-        end
-        local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-        if root then
-            if autoSell then
-                local circles = workspace:FindFirstChild("sellAreaCircles")
-                local circle = circles and (circles:FindFirstChild("sellAreaCircle16") or circles:FindFirstChildOfClass("Model"))
-                local inner = circle and circle:FindFirstChild("circleInner")
-                if inner then inner.CFrame = root.CFrame end
-            end
-            if autoChi and workspace:FindFirstChild("spawnedCoins") then
-                for _, v in ipairs(workspace.spawnedCoins:GetDescendants()) do
-                    if v:IsA("BasePart") then v.CFrame = root.CFrame end
-                end
-            end
-            if autoHoops and workspace:FindFirstChild("Hoops") then
-                for _, hoop in ipairs(workspace.Hoops:GetDescendants()) do
-                    if hoop:IsA("BasePart") and firetouchinterest then
-                        firetouchinterest(root, hoop, 0)
-                        firetouchinterest(root, hoop, 1)
-                    end
-                end
-            end
-            if autoChests and firetouchinterest then
-                for _, obj in ipairs(workspace:GetChildren()) do
-                    if obj:IsA("Model") and obj.Name:lower():find("chest") then
-                        local pad = obj:FindFirstChild("circleInner") or obj:FindFirstChildWhichIsA("BasePart")
-                        if pad then
-                            firetouchinterest(root, pad, 0)
-                            firetouchinterest(root, pad, 1)
-                        end
-                    end
-                end
-            end
-        end
-    end
-end)
-AddTitle("PLAYER", "Modificacoes do Personagem")
-local infJump = false
-AddToggle("PLAYER", "Fly (Voar)", SetFly)
-AddInput("PLAYER", "Velocidade do Fly:", "Padrao: 70", "Aplicar", true, function(v) flySpeed = v end)
-AddToggle("PLAYER", "Pulo Infinito", function(s) infJump = s end)
-AddBtn("PLAYER", "Velocidade Rapida (WalkSpeed 50)", function() local h = GetHum() if h then h.WalkSpeed = 50 end end)
-AddBtn("PLAYER", "Super Pulo (JumpPower 100)", function() local h = GetHum() if h then h.UseJumpPower = true h.JumpPower = 100 end end)
-AddInput("PLAYER", "Velocidade Custom:", "Ex: 80", "Aplicar", true, function(v) local h = GetHum() if h then h.WalkSpeed = v end end)
-AddInput("PLAYER", "Pulo Custom:", "Ex: 150", "Aplicar", true, function(v) local h = GetHum() if h then h.UseJumpPower = true h.JumpPower = v end end)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
 
-AddTitle("PLAYER", "TP PLAYER")
-tpBox = AddInput("PLAYER", "Nome do Player:", "Digite o nick", "TP", false, function(txt)
-    local plr = FindPlayer(txt)
-    local tr = plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    local mr = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    if tr and mr then mr.CFrame = tr.CFrame + Vector3.new(0, 3, 0) end
-end)
-AddToggle("PLAYER", "Tween Player (Fantasma)", SetTweenPlayer)
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
 
-AddTitle("ISLAND", "Teleporte de Ilhas / Areas")
-AddBtn("ISLAND", "Teleportar para Ilha Inicial", function() TeleportTo(34.6, 3.1, 28.7) end)
-AddBtn("ISLAND", "Teleportar para Enchanted Island", function() TeleportTo(73.7, 765.9, -119) end)
-AddBtn("ISLAND", "Teleportar para Astral Island", function() TeleportTo(240.4, 2013.6, 304.3) end)
-AddBtn("ISLAND", "Teleportar para Mythic Island", function() TeleportTo(170.8, 4047.1, 32.5) end)
-AddBtn("ISLAND", "Teleportar para Espacial Island", function() TeleportTo(178.2, 5656.6, 33) end)
-AddBtn("ISLAND", "Teleportar para Tundra Island", function() TeleportTo(171.1, 9284.6, 38.1) end)
-AddBtn("ISLAND", "Teleportar para Sandstorm", function() TeleportTo(164.1, 17685.8, 33.7) end)
-AddBtn("ISLAND", "Teleportar para Tempest Island", function() TeleportTo(199.7, 24069.7, 12.9) end)
-AddBtn("ISLAND", "Teleportar para Infernal Antiga", function() TeleportTo(176.1, 28255.7, 40.4) end)
-AddBtn("ISLAND", "Teleportar para Maravilha Invernal", function() TeleportTo(184.1, 46010, 18.5) end)
-AddBtn("ISLAND", "Teleportar para Dragon Legend", function() TeleportTo(185.1, 59594.7, 16.5) end)
-AddBtn("ISLAND", "Teleportar para Cybernetic Legends", function() TeleportTo(183.3, 70271.1, 33.6) end)
-AddBtn("ISLAND", "Teleportar para Soul Fusion", function() TeleportTo(186.1, 79746.9, 18.9) end)
-AddBtn("ISLAND", "Teleportar para Vortex", function() TeleportTo(192.1, 91245.5, 31.1) end)
+local C = {
+	Bg = Color3.fromRGB(18, 18, 24),
+	Top = Color3.fromRGB(24, 24, 32),
+	Side = Color3.fromRGB(21, 21, 28),
+	Btn = Color3.fromRGB(32, 32, 42),
+	Hov = Color3.fromRGB(44, 44, 58),
+	Inp = Color3.fromRGB(14, 14, 19),
+	Acc = Color3.fromRGB(124, 77, 255),
+	Red = Color3.fromRGB(210, 60, 75),
+	Grn = Color3.fromRGB(46, 175, 105),
+	Txt = Color3.fromRGB(242, 242, 248),
+	Sub = Color3.fromRGB(160, 160, 176)
+}
 
-AddTitle("ISLAND", "unlocked ISLAND Islands")
-AddBtn("ISLAND", "Desbloquear Todas as Ilhas", function()
-    local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    local folder = workspace:FindFirstChild("islandUnlockParts")
-    if root and folder then
-        for _, part in ipairs(folder:GetChildren()) do
-            if part:IsA("BasePart") and firetouchinterest then
-                firetouchinterest(root, part, 0)
-                task.wait()
-                firetouchinterest(root, part, 1)
-            end
-        end
-    end
-end)
-AddTitle("ISLAND", "outher tp")
-AddBtn("ISLAND", "TP Ilha Treinamento Bom Karma", function() TeleportTo(5035.5, 38.7, 1597.9) end)
-
-AddTitle("CONFIG", "Configuracoes do Hub")
-local antiAfkOn = false
-AddToggle("CONFIG", "Anti-AFK (Real)", function(s) antiAfkOn = s end)
-local afkConn = Player.Idled:Connect(function()
-    if antiAfkOn then VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.zero) end
-end)
-
-AddTitle("CREDITS", "Informacoes e Creditos")
-AddBtn("CREDITS", "Desenvolvido por: Equipe ZEP HUB", function() end)
-AddBtn("CREDITS", "Creator: dudu4z", function() end)
-
-SelectTab("HOME")
-
-local jumpConn = UserInputService.JumpRequest:Connect(function()
-    if infJump then local h = GetHum() if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end
-end)
-
-local isMin = false
-local function ToggleMin()
-    isMin = not isMin
-    MinBtn.Text = isMin and "+" or "-"
-    TweenService:Create(Main, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Size = isMin and UDim2.new(0, 560, 0, 42) or UDim2.new(0, 560, 0, 360)}):Play()
+local function Create(className, props, parent)
+	local inst = Instance.new(className)
+	for k, v in pairs(props or {}) do
+		inst[k] = v
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
 end
 
-local minConn = UserInputService.InputBegan:Connect(function(i, gp)
-    if not gp and i.KeyCode == Enum.KeyCode.R and (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)) then ToggleMin() end
-end)
+local oldGui = PlayerGui:FindFirstChild("ZepHubGui")
+if oldGui then
+	oldGui:Destroy()
+end
 
-CloseBtn.MouseEnter:Connect(function() TweenService:Create(CloseBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.Red}):Play() end)
-CloseBtn.MouseLeave:Connect(function() TweenService:Create(CloseBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.Btn}):Play() end)
-CloseBtn.MouseButton1Click:Connect(function()
-    SetFly(false)
-    SetTweenPlayer(false)
-    if minConn then minConn:Disconnect() end
-    if jumpConn then jumpConn:Disconnect() end
-    if afkConn then afkConn:Disconnect() end
-    Gui:Destroy()
-end)
-MinBtn.MouseButton1Click:Connect(ToggleMin)
+local Gui = Create("ScreenGui", {
+	Name = "ZepHubGui",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+}, PlayerGui)
 
-local drag, dInp, dStart, sPos
-Top.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-        drag, dStart, sPos = true, i.Position, Main.Position
-        i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then drag = false end end)
-    end
-end)
-Top.InputChanged:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dInp = i end end)
-UserInputService.InputChanged:Connect(function(i)
-    if i == dInp and drag then
-        local d = i.Position - dStart
-        Main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
-    end
-end)
-local Side = Create("Frame", {Size = UDim2.new(0, 145, 1, -42), Position = UDim2.new(0, 0, 0, 42), BackgroundColor3 = C.Side, BorderSizePixel = 0, ClipsDescendants = true}, Main)
-Create("UIListLayout", {Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, Side)
+local FULL_SIZE = UDim2.new(0, 560, 0, 360)
+local MIN_SIZE = UDim2.new(0, 560, 0, 42)
+local isMin = false
+
+local Main = Create("Frame", {
+	Name = "Main",
+	Size = FULL_SIZE,
+	Position = UDim2.new(0.5, -280, 0.5, -180),
+	BackgroundColor3 = C.Bg,
+	BorderSizePixel = 0,
+	ClipsDescendants = true
+}, Gui)
+Create("UICorner", {CornerRadius = UDim.new(0, 8)}, Main)
+
+local Top = Create("Frame", {
+	Name = "Top",
+	Size = UDim2.new(1, 0, 0, 42),
+	BackgroundColor3 = C.Top,
+	BorderSizePixel = 0
+}, Main)
+
+Create("TextLabel", {
+	Size = UDim2.new(1, -90, 1, 0),
+	Position = UDim2.new(0, 14, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "ZEP HUB - NINJA LEGENDS",
+	TextColor3 = C.Txt,
+	Font = Enum.Font.GothamBold,
+	TextSize = 15,
+	TextXAlignment = Enum.TextXAlignment.Left
+}, Top)
+
+local MinBtn = Create("TextButton", {
+	Name = "MinimizeBtn",
+	Size = UDim2.new(0, 30, 0, 28),
+	Position = UDim2.new(1, -74, 0.5, -14),
+	BackgroundColor3 = C.Btn,
+	Text = "-",
+	TextColor3 = C.Txt,
+	Font = Enum.Font.GothamBold,
+	TextSize = 18
+}, Top)
+Create("UICorner", {CornerRadius = UDim.new(0, 6)}, MinBtn)
+
+local CloseBtn = Create("TextButton", {
+	Name = "CloseBtn",
+	Size = UDim2.new(0, 30, 0, 28),
+	Position = UDim2.new(1, -38, 0.5, -14),
+	BackgroundColor3 = C.Btn,
+	Text = "X",
+	TextColor3 = C.Txt,
+	Font = Enum.Font.GothamBold,
+	TextSize = 14
+}, Top)
+Create("UICorner", {CornerRadius = UDim.new(0, 6)}, CloseBtn)
+
+local Side = Create("Frame", {
+	Size = UDim2.new(0, 145, 1, -42),
+	Position = UDim2.new(0, 0, 0, 42),
+	BackgroundColor3 = C.Side,
+	BorderSizePixel = 0,
+	ClipsDescendants = true
+}, Main)
+Create("UIListLayout", {
+	Padding = UDim.new(0, 6),
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder
+}, Side)
 Create("UIPadding", {PaddingTop = UDim.new(0, 12)}, Side)
 
-local Content = Create("Frame", {Size = UDim2.new(1, -145, 1, -42), Position = UDim2.new(0, 145, 0, 42), BackgroundTransparency = 1, ClipsDescendants = true}, Main)
+local Content = Create("Frame", {
+	Size = UDim2.new(1, -145, 1, -42),
+	Position = UDim2.new(0, 145, 0, 42),
+	BackgroundTransparency = 1,
+	ClipsDescendants = true
+}, Main)
+
 local Tabs = {"HOME", "MAIN", "PLAYER", "ISLAND", "CONFIG", "CREDITS"}
 local Pages, TabBtns = {}, {}
 
 local function SelectTab(t)
-    for k, p in pairs(Pages) do p.Visible = (k == t) end
-    for k, b in pairs(TabBtns) do
-        local on = (k == t)
-        TweenService:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = on and C.Acc or C.Btn, TextColor3 = on and Color3.new(1, 1, 1) or C.Sub}):Play()
-    end
+	for k, p in pairs(Pages) do
+		p.Visible = (k == t)
+	end
+	for k, b in pairs(TabBtns) do
+		local on = (k == t)
+		TweenService:Create(b, TweenInfo.new(0.2), {
+			BackgroundColor3 = on and C.Acc or C.Btn,
+			TextColor3 = on and Color3.new(1, 1, 1) or C.Sub
+		}):Play()
+	end
 end
 
 for i, t in ipairs(Tabs) do
-    local b = Create("TextButton", {Size = UDim2.new(0, 125, 0, 34), BackgroundColor3 = C.Btn, Text = t, TextColor3 = C.Sub, Font = Enum.Font.GothamSemibold, TextSize = 13, LayoutOrder = i}, Side)
-    Create("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
-    TabBtns[t] = b
-    local p = Create("ScrollingFrame", {Size = UDim2.new(1, -20, 1, -20), Position = UDim2.new(0, 10, 0, 10), BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, ScrollBarThickness = 4, ScrollBarImageColor3 = C.Acc, Visible = false, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new()}, Content)
-    Create("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, p)
-    Pages[t] = p
-    b.MouseButton1Click:Connect(function() SelectTab(t) end)
+	local b = Create("TextButton", {
+		Size = UDim2.new(0, 125, 0, 34),
+		BackgroundColor3 = C.Btn,
+		Text = t,
+		TextColor3 = C.Sub,
+		Font = Enum.Font.GothamSemibold,
+		TextSize = 13,
+		LayoutOrder = i
+	}, Side)
+	Create("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
+	TabBtns[t] = b
+
+	local p = Create("ScrollingFrame", {
+		Size = UDim2.new(1, -20, 1, -20),
+		Position = UDim2.new(0, 10, 0, 10),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = C.Acc,
+		Visible = false,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new()
+	}, Content)
+	Create("UIListLayout", {
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder
+	}, p)
+	Pages[t] = p
+
+	b.MouseButton1Click:Connect(function()
+		SelectTab(t)
+	end)
 end
 
 local function AddTitle(p, txt)
-    Create("TextLabel", {Size = UDim2.new(1, -8, 0, 24), BackgroundTransparency = 1, Text = txt, TextColor3 = C.Txt, Font = Enum.Font.GothamBold, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true}, Pages[p])
+	Create("TextLabel", {
+		Size = UDim2.new(1, -8, 0, 24),
+		BackgroundTransparency = 1,
+		Text = txt,
+		TextColor3 = C.Txt,
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true
+	}, Pages[p])
 end
 
 local function AddBtn(p, txt, cb)
-    local b = Create("TextButton", {Size = UDim2.new(1, -8, 0, 34), BackgroundColor3 = C.Btn, Text = txt, TextColor3 = C.Txt, Font = Enum.Font.Gotham, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true}, Pages[p])
-    Create("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
-    Create("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)}, b)
-    b.MouseEnter:Connect(function() TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = C.Hov}):Play() end)
-    b.MouseLeave:Connect(function() TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = C.Btn}):Play() end)
-    b.MouseButton1Click:Connect(cb)
+	local b = Create("TextButton", {
+		Size = UDim2.new(1, -8, 0, 34),
+		BackgroundColor3 = C.Btn,
+		Text = txt,
+		TextColor3 = C.Txt,
+		Font = Enum.Font.Gotham,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true
+	}, Pages[p])
+	Create("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
+	Create("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)}, b)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = C.Hov}):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.15), {BackgroundColor3 = C.Btn}):Play()
+	end)
+	b.MouseButton1Click:Connect(cb)
 end
+
 local function AddToggle(p, txt, cb)
-    local st = false
-    local h = Create("TextButton", {Size = UDim2.new(1, -8, 0, 34), BackgroundColor3 = C.Btn, Text = txt, TextColor3 = C.Txt, Font = Enum.Font.Gotham, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true}, Pages[p])
-    Create("UICorner", {CornerRadius = UDim.new(0, 6)}, h)
-    Create("UIPadding", {PaddingLeft = UDim.new(0, 12)}, h)
-    local ind = Create("TextLabel", {Size = UDim2.new(0, 50, 0, 22), Position = UDim2.new(1, -58, 0.5, -11), BackgroundColor3 = C.Inp, Text = "OFF", TextColor3 = C.Sub, Font = Enum.Font.GothamBold, TextSize = 12}, h)
-    Create("UICorner", {CornerRadius = UDim.new(0, 5)}, ind)
-    h.MouseButton1Click:Connect(function()
-        st = not st
-        ind.Text = st and "ON" or "OFF"
-        TweenService:Create(ind, TweenInfo.new(0.15), {BackgroundColor3 = st and C.Grn or C.Inp, TextColor3 = st and Color3.new(1, 1, 1) or C.Sub}):Play()
-        cb(st)
-    end)
+	local st = false
+	local h = Create("TextButton", {
+		Size = UDim2.new(1, -8, 0, 34),
+		BackgroundColor3 = C.Btn,
+		Text = txt,
+		TextColor3 = C.Txt,
+		Font = Enum.Font.Gotham,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true
+	}, Pages[p])
+	Create("UICorner", {CornerRadius = UDim.new(0, 6)}, h)
+	Create("UIPadding", {PaddingLeft = UDim.new(0, 12)}, h)
+	local ind = Create("TextLabel", {
+		Size = UDim2.new(0, 50, 0, 22),
+		Position = UDim2.new(1, -58, 0.5, -11),
+		BackgroundColor3 = C.Inp,
+		Text = "OFF",
+		TextColor3 = C.Sub,
+		Font = Enum.Font.GothamBold,
+		TextSize = 12
+	}, h)
+	Create("UICorner", {CornerRadius = UDim.new(0, 5)}, ind)
+	h.MouseButton1Click:Connect(function()
+		st = not st
+		ind.Text = st and "ON" or "OFF"
+		TweenService:Create(ind, TweenInfo.new(0.15), {
+			BackgroundColor3 = st and C.Grn or C.Inp,
+			TextColor3 = st and Color3.new(1, 1, 1) or C.Sub
+		}):Play()
+		cb(st)
+	end)
 end
 
 local function AddInput(p, lbl, ph, btnTxt, isNum, cb)
-    local r = Create("Frame", {Size = UDim2.new(1, -8, 0, 36), BackgroundColor3 = C.Btn, ClipsDescendants = true}, Pages[p])
-    Create("UICorner", {CornerRadius = UDim.new(0, 6)}, r)
-    Create("TextLabel", {Size = UDim2.new(0.42, 0, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, Text = lbl, TextColor3 = C.Txt, Font = Enum.Font.Gotham, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left}, r)
-    local box = Create("TextBox", {Size = UDim2.new(0, 110, 0, 24), Position = UDim2.new(1, -186, 0.5, -12), BackgroundColor3 = C.Inp, Text = "", PlaceholderText = ph, PlaceholderColor3 = C.Sub, TextColor3 = C.Txt, Font = Enum.Font.Gotham, TextSize = 13, ClearTextOnFocus = false}, r)
-    Create("UICorner", {CornerRadius = UDim.new(0, 5)}, box)
-    local ap = Create("TextButton", {Size = UDim2.new(0, 64, 0, 24), Position = UDim2.new(1, -70, 0.5, -12), BackgroundColor3 = C.Acc, Text = btnTxt, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 12}, r)
-    Create("UICorner", {CornerRadius = UDim.new(0, 5)}, ap)
-    local function go()
-        if isNum then local n = tonumber(box.Text) if n then cb(n) end
-        elseif box.Text ~= "" then cb(box.Text) end
-    end
-    ap.MouseButton1Click:Connect(go)
-    box.FocusLost:Connect(function(e) if e then go() end end)
-    return box
+	local r = Create("Frame", {
+		Size = UDim2.new(1, -8, 0, 36),
+		BackgroundColor3 = C.Btn,
+		ClipsDescendants = true
+	}, Pages[p])
+	Create("UICorner", {CornerRadius = UDim.new(0, 6)}, r)
+	Create("TextLabel", {
+		Size = UDim2.new(0.42, 0, 1, 0),
+		Position = UDim2.new(0, 12, 0, 0),
+		BackgroundTransparency = 1,
+		Text = lbl,
+		TextColor3 = C.Txt,
+		Font = Enum.Font.Gotham,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left
+	}, r)
+	local box = Create("TextBox", {
+		Size = UDim2.new(0, 110, 0, 24),
+		Position = UDim2.new(1, -186, 0.5, -12),
+		BackgroundColor3 = C.Inp,
+		Text = "",
+		PlaceholderText = ph,
+		PlaceholderColor3 = C.Sub,
+		TextColor3 = C.Txt,
+		Font = Enum.Font.Gotham,
+		TextSize = 13,
+		ClearTextOnFocus = false
+	}, r)
+	Create("UICorner", {CornerRadius = UDim.new(0, 5)}, box)
+	local ap = Create("TextButton", {
+		Size = UDim2.new(0, 64, 0, 24),
+		Position = UDim2.new(1, -70, 0.5, -12),
+		BackgroundColor3 = C.Acc,
+		Text = btnTxt,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 12
+	}, r)
+	Create("UICorner", {CornerRadius = UDim.new(0, 5)}, ap)
+	local function go()
+		if isNum then
+			local n = tonumber(box.Text)
+			if n then cb(n) end
+		elseif box.Text ~= "" then
+			cb(box.Text)
+		end
+	end
+	ap.MouseButton1Click:Connect(go)
+	box.FocusLost:Connect(function(e)
+		if e then go() end
+	end)
+	return box
 end
-local function GetHum() return Player.Character and Player.Character:FindFirstChildOfClass("Humanoid") end
+
+local function GetHum()
+	return Player.Character and Player.Character:FindFirstChildOfClass("Humanoid")
+end
+
 local function TeleportTo(x, y, z)
-    local r = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    if r then r.CFrame = CFrame.new(x, y, z) end
+	local r = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+	if r then
+		r.CFrame = CFrame.new(x, y, z)
+	end
 end
+
 local function FindPlayer(txt)
-    local q = txt:lower()
-    if q == "" then return nil end
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= Player and (plr.Name:lower():find(q, 1, true) or plr.DisplayName:lower():find(q, 1, true)) then return plr end
-    end
+	local q = txt:lower()
+	if q == "" then return nil end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= Player and (plr.Name:lower():find(q, 1, true) or plr.DisplayName:lower():find(q, 1, true)) then
+			return plr
+		end
+	end
 end
 
-local flyOn, flySpeed, flyBV, flyBG, flyConn = false, 70, nil, nil, nil
+local flySpeed, flyBV, flyBG, flyConn = 70, nil, nil, nil
 local function SetFly(state)
-    flyOn = state
-    if flyConn then flyConn:Disconnect() flyConn = nil end
-    if flyBV then flyBV:Destroy() flyBV = nil end
-    if flyBG then flyBG:Destroy() flyBG = nil end
-    local hum = GetHum()
-    local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    if hum then hum.PlatformStand = state end
-    if state and root then
-        flyBV = Create("BodyVelocity", {MaxForce = Vector3.new(9e9, 9e9, 9e9), Velocity = Vector3.zero}, root)
-        flyBG = Create("BodyGyro", {MaxTorque = Vector3.new(9e9, 9e9, 9e9), P = 9e4, CFrame = root.CFrame}, root)
-        flyConn = RunService.RenderStepped:Connect(function()
-            local cam = workspace.CurrentCamera
-            local dir = Vector3.zero
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
-            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then dir -= Vector3.yAxis end
-            flyBV.Velocity = dir.Magnitude > 0 and dir.Unit * flySpeed or Vector3.zero
-            flyBG.CFrame = cam.CFrame
-        end)
-    end
+	if flyConn then flyConn:Disconnect() flyConn = nil end
+	if flyBV then flyBV:Destroy() flyBV = nil end
+	if flyBG then flyBG:Destroy() flyBG = nil end
+	local hum = GetHum()
+	local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+	if hum then hum.PlatformStand = state end
+	if state and root then
+		flyBV = Create("BodyVelocity", {MaxForce = Vector3.new(9e9, 9e9, 9e9), Velocity = Vector3.zero}, root)
+		flyBG = Create("BodyGyro", {MaxTorque = Vector3.new(9e9, 9e9, 9e9), P = 9e4, CFrame = root.CFrame}, root)
+		flyConn = RunService.RenderStepped:Connect(function()
+			local cam = workspace.CurrentCamera
+			local dir = Vector3.zero
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then dir -= Vector3.yAxis end
+			flyBV.Velocity = dir.Magnitude > 0 and dir.Unit * flySpeed or Vector3.zero
+			flyBG.CFrame = cam.CFrame
+		end)
+	end
 end
 
-local tweenOn, tweenConn, tpBox = false, nil, nil
+local tweenConn, tpBox = nil, nil
 local function SetTweenPlayer(state)
-    tweenOn = state
-    if tweenConn then tweenConn:Disconnect() tweenConn = nil end
-    local hum = GetHum()
-    if hum then hum.PlatformStand = state end
-    if state then
-        tweenConn = RunService.Heartbeat:Connect(function(dt)
-            local target = tpBox and FindPlayer(tpBox.Text)
-            local tr = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-            local mr = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-            if tr and mr then
-                mr.AssemblyLinearVelocity = Vector3.zero
-                local goal = tr.CFrame * CFrame.new(0, 1.5, 3.5)
-                local dist = (mr.Position - goal.Position).Magnitude
-                mr.CFrame = dist > 2 and mr.CFrame:Lerp(goal, math.clamp(dt * 8, 0, 1)) or goal
-            end
-        end)
-    end
+	if tweenConn then tweenConn:Disconnect() tweenConn = nil end
+	local hum = GetHum()
+	if hum then hum.PlatformStand = state end
+	if state then
+		tweenConn = RunService.Heartbeat:Connect(function(dt)
+			local target = tpBox and FindPlayer(tpBox.Text)
+			local tr = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+			local mr = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+			if tr and mr then
+				mr.AssemblyLinearVelocity = Vector3.zero
+				local goal = tr.CFrame * CFrame.new(0, 1.5, 3.5)
+				local dist = (mr.Position - goal.Position).Magnitude
+				mr.CFrame = dist > 2 and mr.CFrame:Lerp(goal, math.clamp(dt * 8, 0, 1)) or goal
+			end
+		end)
+	end
 end
+
+-- HOME
 AddTitle("HOME", "Bem-vindo ao ZEP HUB, " .. Player.Name .. "!")
 AddTitle("HOME", "Special Functions in Ninja Legends")
-AddBtn("HOME", "Detectar Jogo Atual (Multi-Game)", function() print("Jogo ID: " .. game.PlaceId) end)
+AddBtn("HOME", "Detectar Jogo Atual (Multi-Game)", function()
+	print("Jogo ID: " .. tostring(game.PlaceId))
+end)
 
+-- MAIN
 AddTitle("MAIN", "Funcoes Principais")
 local autoClickSword, autoRank, autoSell, autoBuySword, autoBuyBelt, autoBuySkills = false, false, false, false, false, false
 local autoChi, autoHoops, autoChests = false, false, false
+
 AddToggle("MAIN", "Auto Click Sword", function(s) autoClickSword = s end)
 AddToggle("MAIN", "Auto Rank", function(s) autoRank = s end)
 AddToggle("MAIN", "Auto Sell", function(s) autoSell = s end)
@@ -303,59 +388,63 @@ AddTitle("MAIN", "COLECTE chip hoops")
 AddToggle("MAIN", "Auto Coletar Chi", function(s) autoChi = s end)
 AddToggle("MAIN", "Auto Coletar Hoops", function(s) autoHoops = s end)
 AddToggle("MAIN", "Auto Coletar Baus", function(s) autoChests = s end)
+
 task.spawn(function()
-    local ninjaEvent = Player:FindFirstChild("ninjaEvent")
-    while task.wait(0.15) do
-        if not Gui or not Gui.Parent then break end
-        ninjaEvent = ninjaEvent or Player:FindFirstChild("ninjaEvent")
-        if ninjaEvent then
-            if autoClickSword then ninjaEvent:FireServer("swingKatana") end
-            if autoBuySword then ninjaEvent:FireServer("buyAllSwords", "Inner Peace Island") end
-            if autoBuyBelt then ninjaEvent:FireServer("buyAllBelts", "Inner Peace Island") end
-            if autoBuySkills then ninjaEvent:FireServer("buyAllSkills", "Inner Peace Island") end
-            if autoRank then
-                local ranksFolder = ReplicatedStorage:FindFirstChild("Ranks") and ReplicatedStorage.Ranks:FindFirstChild("Ground")
-                if ranksFolder then
-                    for _, rankObj in ipairs(ranksFolder:GetChildren()) do ninjaEvent:FireServer("buyRank", rankObj.Name) end
-                end
-            end
-        end
-        local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-        if root then
-            if autoSell then
-                local circles = workspace:FindFirstChild("sellAreaCircles")
-                local circle = circles and (circles:FindFirstChild("sellAreaCircle16") or circles:FindFirstChildOfClass("Model"))
-                local inner = circle and circle:FindFirstChild("circleInner")
-                if inner then inner.CFrame = root.CFrame end
-            end
-            if autoChi and workspace:FindFirstChild("spawnedCoins") then
-                for _, v in ipairs(workspace.spawnedCoins:GetDescendants()) do
-                    if v:IsA("BasePart") then v.CFrame = root.CFrame end
-                end
-            end
-            if autoHoops and workspace:FindFirstChild("Hoops") then
-                for _, hoop in ipairs(workspace.Hoops:GetDescendants()) do
-                    if hoop:IsA("BasePart") and firetouchinterest then
-                        firetouchinterest(root, hoop, 0)
-                        firetouchinterest(root, hoop, 1)
-                    end
-                end
-            end
-            if autoChests and firetouchinterest then
-                for _, obj in ipairs(workspace:GetChildren()) do
-                    if obj:IsA("Model") and obj.Name:lower():find("chest") then
-                        local pad = obj:FindFirstChild("circleInner") or obj:FindFirstChildWhichIsA("BasePart")
-                        if pad then
-                            firetouchinterest(root, pad, 0)
-                            firetouchinterest(root, pad, 1)
-                        end
-                    end
-                end
-            end
-        end
-    end
+	local ninjaEvent = Player:FindFirstChild("ninjaEvent")
+	while task.wait(0.15) do
+		if not Gui or not Gui.Parent then break end
+		ninjaEvent = ninjaEvent or Player:FindFirstChild("ninjaEvent")
+		if ninjaEvent then
+			if autoClickSword then ninjaEvent:FireServer("swingKatana") end
+			if autoBuySword then ninjaEvent:FireServer("buyAllSwords", "Inner Peace Island") end
+			if autoBuyBelt then ninjaEvent:FireServer("buyAllBelts", "Inner Peace Island") end
+			if autoBuySkills then ninjaEvent:FireServer("buyAllSkills", "Inner Peace Island") end
+			if autoRank then
+				local ranksFolder = ReplicatedStorage:FindFirstChild("Ranks") and ReplicatedStorage.Ranks:FindFirstChild("Ground")
+				if ranksFolder then
+					for _, rankObj in ipairs(ranksFolder:GetChildren()) do
+						ninjaEvent:FireServer("buyRank", rankObj.Name)
+					end
+				end
+			end
+		end
+		local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			if autoSell then
+				local circles = workspace:FindFirstChild("sellAreaCircles")
+				local circle = circles and (circles:FindFirstChild("sellAreaCircle16") or circles:FindFirstChildOfClass("Model"))
+				local inner = circle and circle:FindFirstChild("circleInner")
+				if inner then inner.CFrame = root.CFrame end
+			end
+			if autoChi and workspace:FindFirstChild("spawnedCoins") then
+				for _, v in ipairs(workspace.spawnedCoins:GetDescendants()) do
+					if v:IsA("BasePart") then v.CFrame = root.CFrame end
+				end
+			end
+			if autoHoops and workspace:FindFirstChild("Hoops") then
+				for _, hoop in ipairs(workspace.Hoops:GetDescendants()) do
+					if hoop:IsA("BasePart") and firetouchinterest then
+						firetouchinterest(root, hoop, 0)
+						firetouchinterest(root, hoop, 1)
+					end
+				end
+			end
+			if autoChests and firetouchinterest then
+				for _, obj in ipairs(workspace:GetChildren()) do
+					if obj:IsA("Model") and obj.Name:lower():find("chest") then
+						local pad = obj:FindFirstChild("circleInner") or obj:FindFirstChildWhichIsA("BasePart")
+						if pad then
+							firetouchinterest(root, pad, 0)
+							firetouchinterest(root, pad, 1)
+						end
+					end
+				end
+			end
+		end
+	end
 end)
 
+-- PLAYER
 AddTitle("PLAYER", "Modificacoes do Personagem")
 local infJump = false
 AddToggle("PLAYER", "Fly (Voar)", SetFly)
@@ -368,13 +457,14 @@ AddInput("PLAYER", "Pulo Custom:", "Ex: 150", "Aplicar", true, function(v) local
 
 AddTitle("PLAYER", "TP PLAYER")
 tpBox = AddInput("PLAYER", "Nome do Player:", "Digite o nick", "TP", false, function(txt)
-    local plr = FindPlayer(txt)
-    local tr = plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-    local mr = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    if tr and mr then mr.CFrame = tr.CFrame + Vector3.new(0, 3, 0) end
+	local plr = FindPlayer(txt)
+	local tr = plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+	local mr = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+	if tr and mr then mr.CFrame = tr.CFrame + Vector3.new(0, 3, 0) end
 end)
 AddToggle("PLAYER", "Tween Player (Fantasma)", SetTweenPlayer)
 
+-- ISLAND
 AddTitle("ISLAND", "Teleporte de Ilhas / Areas")
 AddBtn("ISLAND", "Teleportar para Ilha Inicial", function() TeleportTo(34.6, 3.1, 28.7) end)
 AddBtn("ISLAND", "Teleportar para Enchanted Island", function() TeleportTo(73.7, 765.9, -119) end)
@@ -393,28 +483,34 @@ AddBtn("ISLAND", "Teleportar para Vortex", function() TeleportTo(192.1, 91245.5,
 
 AddTitle("ISLAND", "unlocked ISLAND Islands")
 AddBtn("ISLAND", "Desbloquear Todas as Ilhas", function()
-    local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
-    local folder = workspace:FindFirstChild("islandUnlockParts")
-    if root and folder then
-        for _, part in ipairs(folder:GetChildren()) do
-            if part:IsA("BasePart") and firetouchinterest then
-                firetouchinterest(root, part, 0)
-                task.wait()
-                firetouchinterest(root, part, 1)
-            end
-        end
-    end
+	local root = Player.Character and Player.Character:FindFirstChild("HumanoidRootPart")
+	local folder = workspace:FindFirstChild("islandUnlockParts")
+	if root and folder then
+		for _, part in ipairs(folder:GetChildren()) do
+			if part:IsA("BasePart") and firetouchinterest then
+				firetouchinterest(root, part, 0)
+				task.wait()
+				firetouchinterest(root, part, 1)
+			end
+		end
+	end
 end)
+
 AddTitle("ISLAND", "outher tp")
 AddBtn("ISLAND", "TP Ilha Treinamento Bom Karma", function() TeleportTo(5035.5, 38.7, 1597.9) end)
 
+-- CONFIG
 AddTitle("CONFIG", "Configuracoes do Hub")
 local antiAfkOn = false
 AddToggle("CONFIG", "Anti-AFK (Real)", function(s) antiAfkOn = s end)
 local afkConn = Player.Idled:Connect(function()
-    if antiAfkOn then VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.zero) end
+	if antiAfkOn then
+		VirtualUser:CaptureController()
+		VirtualUser:ClickButton2(Vector2.zero)
+	end
 end)
 
+-- CREDITS
 AddTitle("CREDITS", "Informacoes e Creditos")
 AddBtn("CREDITS", "Desenvolvido por: Equipe ZEP HUB", function() end)
 AddBtn("CREDITS", "Creator: dudu4z", function() end)
@@ -422,43 +518,59 @@ AddBtn("CREDITS", "Creator: dudu4z", function() end)
 SelectTab("HOME")
 
 local jumpConn = UserInputService.JumpRequest:Connect(function()
-    if infJump then local h = GetHum() if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end
+	if infJump then
+		local h = GetHum()
+		if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
 end)
 
-local isMin = false
 local function ToggleMin()
-    isMin = not isMin
-    MinBtn.Text = isMin and "+" or "-"
-    TweenService:Create(Main, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Size = isMin and UDim2.new(0, 560, 0, 42) or UDim2.new(0, 560, 0, 360)}):Play()
+	isMin = not isMin
+	MinBtn.Text = isMin and "+" or "-"
+	TweenService:Create(Main, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {
+		Size = isMin and MIN_SIZE or FULL_SIZE
+	}):Play()
 end
 
 local minConn = UserInputService.InputBegan:Connect(function(i, gp)
-    if not gp and i.KeyCode == Enum.KeyCode.R and (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)) then ToggleMin() end
+	if not gp and i.KeyCode == Enum.KeyCode.R and (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)) then
+		ToggleMin()
+	end
 end)
 
-CloseBtn.MouseEnter:Connect(function() TweenService:Create(CloseBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.Red}):Play() end)
-CloseBtn.MouseLeave:Connect(function() TweenService:Create(CloseBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.Btn}):Play() end)
+CloseBtn.MouseEnter:Connect(function()
+	TweenService:Create(CloseBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.Red}):Play()
+end)
+CloseBtn.MouseLeave:Connect(function()
+	TweenService:Create(CloseBtn, TweenInfo.new(0.15), {BackgroundColor3 = C.Btn}):Play()
+end)
 CloseBtn.MouseButton1Click:Connect(function()
-    SetFly(false)
-    SetTweenPlayer(false)
-    if minConn then minConn:Disconnect() end
-    if jumpConn then jumpConn:Disconnect() end
-    if afkConn then afkConn:Disconnect() end
-    Gui:Destroy()
+	SetFly(false)
+	SetTweenPlayer(false)
+	if minConn then minConn:Disconnect() end
+	if jumpConn then jumpConn:Disconnect() end
+	if afkConn then afkConn:Disconnect() end
+	Gui:Destroy()
 end)
 MinBtn.MouseButton1Click:Connect(ToggleMin)
 
 local drag, dInp, dStart, sPos
 Top.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-        drag, dStart, sPos = true, i.Position, Main.Position
-        i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then drag = false end end)
-    end
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		drag, dStart, sPos = true, i.Position, Main.Position
+		i.Changed:Connect(function()
+			if i.UserInputState == Enum.UserInputState.End then drag = false end
+		end)
+	end
 end)
-Top.InputChanged:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dInp = i end end)
+Top.InputChanged:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+		dInp = i
+	end
+end)
 UserInputService.InputChanged:Connect(function(i)
-    if i == dInp and drag then
-        local d = i.Position - dStart
-        Main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
-    end
-  end)
+	if i == dInp and drag then
+		local d = i.Position - dStart
+		Main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
+	end
+end)
